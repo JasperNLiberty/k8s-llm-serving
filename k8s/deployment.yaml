@@ -1,0 +1,70 @@
+# The mock-inference backend as a Deployment.
+#
+# requests = what the scheduler RESERVES for bin-packing decisions. At 200m each,
+#   ~6 allocatable cores / 0.2 ~= 30 pods before reservations run out -> the 31st
+#   goes Pending (the exact signal a cluster-autoscaler would watch to add nodes).
+# limits  = hard ceiling. CPU over-limit is THROTTLED; memory over-limit is OOM-killed.
+#   CPU limit is 1000m so a busy pod can use a full core (real throughput), while
+#   the 200m request keeps packing dense. (Throttling tradeoff noted in README.)
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-backend
+  namespace: serving
+  labels:
+    app: mock-backend
+spec:
+  replicas: 3
+  selector:
+    matchLabels:
+      app: mock-backend
+  template:
+    metadata:
+      labels:
+        app: mock-backend
+      annotations:
+        prometheus.io/scrape: "true"
+        prometheus.io/port: "8000"
+        prometheus.io/path: "/metrics"
+    spec:
+      # Spread replicas across nodes so packing/spreading is visible, but don't
+      # make it a hard requirement (we want to be able to over-pack a node too).
+      topologySpreadConstraints:
+        - maxSkew: 1
+          topologyKey: kubernetes.io/hostname
+          whenUnsatisfiable: ScheduleAnyway
+          labelSelector:
+            matchLabels:
+              app: mock-backend
+      containers:
+        - name: mock-backend
+          image: mock-backend:dev
+          imagePullPolicy: IfNotPresent   # image is loaded into kind, not pulled
+          ports:
+            - containerPort: 8000
+          env:
+            - name: WORKERS
+              value: "1"
+            - name: POD_NAME
+              valueFrom:
+                fieldRef:
+                  fieldPath: metadata.name
+          resources:
+            requests:
+              cpu: 200m
+              memory: 128Mi
+            limits:
+              cpu: 1000m
+              memory: 256Mi
+          livenessProbe:
+            httpGet:
+              path: /healthz
+              port: 8000
+            initialDelaySeconds: 3
+            periodSeconds: 10
+          readinessProbe:
+            httpGet:
+              path: /readyz
+              port: 8000
+            initialDelaySeconds: 2
+            periodSeconds: 5

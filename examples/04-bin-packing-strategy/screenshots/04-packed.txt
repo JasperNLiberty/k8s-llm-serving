@@ -1,0 +1,7 @@
+# bin-packer scheduler (NodeResourcesFit: MostAllocated; PodTopologySpread +
+# NodeResourcesBalancedAllocation score plugins disabled) — 12 pods, no spread constraint
+# kubectl -n serving get pods -l variant=packed -o wide | group by node
+   9 k8s-llm-serving-worker     # filled to capacity (~9 x 200m of ~2 allocatable cores)
+   3 k8s-llm-serving-worker2    # remainder spills here
+   0 k8s-llm-serving-worker3    # left completely empty -> a node a cluster-autoscaler could remove
+# schedulerName on these pods: bin-packer  (kubectl get pod <p> -o jsonpath='{.spec.schedulerName}')

@@ -1,0 +1,43 @@
+# Horizontal Pod Autoscaler on CPU utilization.
+#
+# Target 50% of the 200m request (=100m). When real load pushes average CPU past
+# that, the HPA control loop scales replicas up (to maxReplicas); when load
+# drops, it scales back down. This control loop is IDENTICAL to production --
+# manifests, metrics plumbing, scale-up latency, and rolling behavior all
+# transfer 1:1 to a real multi-node cluster.
+#
+# Requires metrics-server (the Makefile installs it). Watch it with:
+#   kubectl -n serving get hpa -w
+#   kubectl -n serving get pods -w
+apiVersion: autoscaling/v2
+kind: HorizontalPodAutoscaler
+metadata:
+  name: mock-backend
+  namespace: serving
+spec:
+  scaleTargetRef:
+    apiVersion: apps/v1
+    kind: Deployment
+    name: mock-backend
+  minReplicas: 2
+  maxReplicas: 20
+  metrics:
+    - type: Resource
+      resource:
+        name: cpu
+        target:
+          type: Utilization
+          averageUtilization: 50
+  behavior:
+    scaleUp:
+      stabilizationWindowSeconds: 0     # react fast so scale events are visible
+      policies:
+        - type: Pods
+          value: 4
+          periodSeconds: 15
+    scaleDown:
+      stabilizationWindowSeconds: 60    # avoid flapping on the way down
+      policies:
+        - type: Pods
+          value: 2
+          periodSeconds: 30

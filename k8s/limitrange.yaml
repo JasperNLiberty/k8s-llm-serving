@@ -1,0 +1,22 @@
+# Default requests/limits for any pod in the namespace that doesn't set its own
+# -> nothing ever runs unbounded. Also enforces sane min/max per container.
+apiVersion: v1
+kind: LimitRange
+metadata:
+  name: defaults
+  namespace: serving
+spec:
+  limits:
+    - type: Container
+      default:            # applied as limits if the pod omits them
+        cpu: 500m
+        memory: 256Mi
+      defaultRequest:     # applied as requests if the pod omits them
+        cpu: 200m
+        memory: 128Mi
+      max:
+        cpu: "2"
+        memory: 1Gi
+      min:
+        cpu: 50m
+        memory: 32Mi

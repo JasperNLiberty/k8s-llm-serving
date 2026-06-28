@@ -1,0 +1,37 @@
+# 1 control-plane + 3 workers, all running as containers inside the Colima VM.
+#
+# THE KEY TRICK: every kind "node" is a container that sees the *full* host CPU,
+# so by default the scheduler thinks each worker has all the cores and will never
+# bin-pack tightly or produce Pending pods -- the scaling demo would be fake.
+#
+# `system-reserved: cpu=8` tells each kubelet to hide 8 cores from the scheduler,
+# leaving ~2 *allocatable* cores per worker. Three workers => ~6 schedulable
+# cores total. Now requests-based bin-packing, pod spreading, and Pending (when
+# reservations run out) are all real. Memory is reserved lightly on purpose so
+# that CPU -- not memory -- is the binding constraint the scheduler packs on.
+kind: Cluster
+apiVersion: kind.x-k8s.io/v1alpha4
+name: k8s-llm-serving
+nodes:
+  - role: control-plane
+  - role: worker
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            system-reserved: "cpu=8,memory=2Gi"
+  - role: worker
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            system-reserved: "cpu=8,memory=2Gi"
+  - role: worker
+    kubeadmConfigPatches:
+      - |
+        kind: JoinConfiguration
+        nodeRegistration:
+          kubeletExtraArgs:
+            system-reserved: "cpu=8,memory=2Gi"

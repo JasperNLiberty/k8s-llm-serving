@@ -1,0 +1,6 @@
+# Dedicated namespace. Later this becomes a "tenant" boundary for the
+# ResourceQuota / FinOps multi-tenancy work.
+apiVersion: v1
+kind: Namespace
+metadata:
+  name: serving

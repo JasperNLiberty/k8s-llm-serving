@@ -1,0 +1,115 @@
+{
+  "title": "k8s-llm-serving",
+  "uid": "k8s-llm-serving",
+  "schemaVersion": 39,
+  "editable": true,
+  "time": { "from": "now-30m", "to": "now" },
+  "refresh": "5s",
+  "templating": {
+    "list": [
+      {
+        "name": "datasource",
+        "type": "datasource",
+        "query": "prometheus",
+        "hide": 0,
+        "current": {}
+      }
+    ]
+  },
+  "panels": [
+    {
+      "id": 1,
+      "title": "TRAFFIC",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 0 }
+    },
+    {
+      "id": 2,
+      "title": "Throughput (req/s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "reqps" }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(rate(work_jobs_total[1m]))", "legendFormat": "completed/s", "refId": "A" }
+      ]
+    },
+    {
+      "id": 3,
+      "title": "Queue depth & inflight",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(work_queued)", "legendFormat": "queued", "refId": "A" },
+        { "expr": "sum(work_inflight)", "legendFormat": "inflight", "refId": "B" }
+      ]
+    },
+    {
+      "id": 4,
+      "title": "Latency p50 / p95 (s)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 1 },
+      "fieldConfig": { "defaults": { "unit": "s" }, "overrides": [] },
+      "targets": [
+        { "expr": "histogram_quantile(0.50, sum(rate(work_duration_seconds_bucket[1m])) by (le))", "legendFormat": "p50", "refId": "A" },
+        { "expr": "histogram_quantile(0.95, sum(rate(work_duration_seconds_bucket[1m])) by (le))", "legendFormat": "p95", "refId": "B" }
+      ]
+    },
+    {
+      "id": 5,
+      "title": "SCALING",
+      "type": "row",
+      "gridPos": { "h": 1, "w": 24, "x": 0, "y": 9 }
+    },
+    {
+      "id": 6,
+      "title": "Replicas (HPA: current vs max)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 8, "x": 0, "y": 10 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "expr": "kube_horizontalpodautoscaler_status_current_replicas{namespace=\"serving\",horizontalpodautoscaler=\"mock-backend\"}", "legendFormat": "current", "refId": "A" },
+        { "expr": "kube_horizontalpodautoscaler_spec_max_replicas{namespace=\"serving\",horizontalpodautoscaler=\"mock-backend\"}", "legendFormat": "max", "refId": "B" },
+        { "expr": "kube_deployment_status_replicas_available{namespace=\"serving\",deployment=\"mock-backend\"}", "legendFormat": "available", "refId": "C" }
+      ]
+    },
+    {
+      "id": 7,
+      "title": "CPU cores used (total)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 8, "x": 8, "y": 10 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(rate(container_cpu_usage_seconds_total{namespace=\"serving\",container=\"mock-backend\"}[1m]))", "legendFormat": "cores in use", "refId": "A" }
+      ]
+    },
+    {
+      "id": 8,
+      "title": "Pods per node",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 8, "x": 16, "y": 10 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "expr": "count by (node) (kube_pod_info{namespace=\"serving\",created_by_name=~\"mock-backend.*\"})", "legendFormat": "{{node}}", "refId": "A" }
+      ]
+    },
+    {
+      "id": 9,
+      "title": "Pending pods (cluster-autoscaler trigger)",
+      "type": "timeseries",
+      "datasource": { "type": "prometheus", "uid": "${datasource}" },
+      "gridPos": { "h": 8, "w": 24, "x": 0, "y": 18 },
+      "fieldConfig": { "defaults": { "unit": "short" }, "overrides": [] },
+      "targets": [
+        { "expr": "sum(kube_pod_status_phase{namespace=\"serving\",phase=\"Pending\"})", "legendFormat": "pending", "refId": "A" },
+        { "expr": "sum(kube_pod_status_phase{namespace=\"serving\",phase=\"Running\"})", "legendFormat": "running", "refId": "B" }
+      ]
+    }
+  ]
+}

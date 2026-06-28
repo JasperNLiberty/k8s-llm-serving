@@ -1,0 +1,124 @@
+# A SECOND scheduler named "bin-packer", running alongside the cluster's default
+# one, configured with the NodeResourcesFit MostAllocated scoring strategy =
+# true bin-packing (fill a node before using the next). Pods opt in by setting
+# `schedulerName: bin-packer`. The default scheduler keeps using LeastAllocated
+# (spread). This is the standard "run multiple schedulers" pattern.
+#
+# Image MUST match the cluster's kube-scheduler version (here v1.36.1).
+---
+apiVersion: v1
+kind: ServiceAccount
+metadata:
+  name: bin-packer
+  namespace: kube-system
+---
+# Reuse the built-in scheduler ClusterRoles (all the perms a scheduler needs).
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bin-packer-as-kube-scheduler
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:kube-scheduler
+subjects:
+  - kind: ServiceAccount
+    name: bin-packer
+    namespace: kube-system
+---
+apiVersion: rbac.authorization.k8s.io/v1
+kind: ClusterRoleBinding
+metadata:
+  name: bin-packer-as-volume-scheduler
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: ClusterRole
+  name: system:volume-scheduler
+subjects:
+  - kind: ServiceAccount
+    name: bin-packer
+    namespace: kube-system
+---
+# Lets the scheduler read the auth config it needs at startup.
+apiVersion: rbac.authorization.k8s.io/v1
+kind: RoleBinding
+metadata:
+  name: bin-packer-auth-reader
+  namespace: kube-system
+roleRef:
+  apiGroup: rbac.authorization.k8s.io
+  kind: Role
+  name: extension-apiserver-authentication-reader
+subjects:
+  - kind: ServiceAccount
+    name: bin-packer
+    namespace: kube-system
+---
+apiVersion: v1
+kind: ConfigMap
+metadata:
+  name: bin-packer-config
+  namespace: kube-system
+data:
+  config.yaml: |
+    apiVersion: kubescheduler.config.k8s.io/v1
+    kind: KubeSchedulerConfiguration
+    leaderElection:
+      leaderElect: false       # single replica; skip lease RBAC
+    profiles:
+      - schedulerName: bin-packer
+        plugins:
+          score:
+            # These two default score plugins both favor SPREADING and would
+            # outvote MostAllocated; disable them so bin-packing actually wins.
+            disabled:
+              - name: NodeResourcesBalancedAllocation
+              - name: PodTopologySpread
+        pluginConfig:
+          - name: NodeResourcesFit
+            args:
+              scoringStrategy:
+                type: MostAllocated     # <-- the bin-packing knob (default is LeastAllocated)
+                resources:
+                  - name: cpu
+                    weight: 1
+                  - name: memory
+                    weight: 1
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: bin-packer-scheduler
+  namespace: kube-system
+  labels:
+    app: bin-packer-scheduler
+spec:
+  replicas: 1
+  selector:
+    matchLabels:
+      app: bin-packer-scheduler
+  template:
+    metadata:
+      labels:
+        app: bin-packer-scheduler
+    spec:
+      serviceAccountName: bin-packer
+      containers:
+        - name: kube-scheduler
+          image: registry.k8s.io/kube-scheduler:v1.36.1
+          command:
+            - kube-scheduler
+            - --config=/etc/kubernetes/bin-packer/config.yaml
+            - -v=2
+          resources:
+            requests:
+              cpu: 100m
+              memory: 128Mi
+          volumeMounts:
+            - name: config
+              mountPath: /etc/kubernetes/bin-packer
+              readOnly: true
+      volumes:
+        - name: config
+          configMap:
+            name: bin-packer-config

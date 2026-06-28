@@ -1,0 +1,6 @@
+# DEFAULT scheduler (NodeResourcesFit: LeastAllocated) — 12 pods, no spread constraint
+# kubectl -n serving get pods -l variant=spread -o wide | group by node
+   4 k8s-llm-serving-worker
+   4 k8s-llm-serving-worker2
+   4 k8s-llm-serving-worker3
+# -> even spread across all 3 nodes (this is Kubernetes' DEFAULT behaviour)

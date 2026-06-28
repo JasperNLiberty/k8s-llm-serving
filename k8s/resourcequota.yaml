@@ -1,0 +1,16 @@
+# Hard cap on total resources this namespace ("tenant") may reserve. Doubles as
+# the multi-tenancy primitive the FinOps work builds on: "this tenant gets N cores".
+# Set so the quota -- not just node capacity -- can be the thing that bites,
+# letting you demonstrate quota-driven Pending separately from node bin-packing.
+apiVersion: v1
+kind: ResourceQuota
+metadata:
+  name: tenant-quota
+  namespace: serving
+spec:
+  hard:
+    requests.cpu: "4"
+    requests.memory: 4Gi
+    limits.cpu: "12"
+    limits.memory: 8Gi
+    pods: "40"

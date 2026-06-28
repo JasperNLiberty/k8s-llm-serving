@@ -1,0 +1,55 @@
+# Two identical deployments for the spread-vs-pack experiment (case study 04).
+# The ONLY difference is which scheduler places them:
+#   - mock-backend-spread -> default scheduler (LeastAllocated = spread)
+#   - mock-backend-packed -> bin-packer scheduler (MostAllocated = pack)
+# NEITHER has topologySpreadConstraints, so the placement difference is purely the
+# scheduler scoring strategy (not a spread constraint). Both start at 0 replicas;
+# the experiment scales them one at a time. No HPA — fixed replica counts.
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-backend-spread
+  namespace: serving
+  labels: { app: mock-backend, variant: spread }
+spec:
+  replicas: 0
+  selector:
+    matchLabels: { app: mock-backend, variant: spread }
+  template:
+    metadata:
+      labels: { app: mock-backend, variant: spread }
+    spec:
+      # schedulerName omitted -> the default scheduler (LeastAllocated / spread)
+      containers:
+        - name: mock-backend
+          image: mock-backend:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          resources:
+            requests: { cpu: 200m, memory: 128Mi }
+            limits:   { cpu: 1000m, memory: 256Mi }
+---
+apiVersion: apps/v1
+kind: Deployment
+metadata:
+  name: mock-backend-packed
+  namespace: serving
+  labels: { app: mock-backend, variant: packed }
+spec:
+  replicas: 0
+  selector:
+    matchLabels: { app: mock-backend, variant: packed }
+  template:
+    metadata:
+      labels: { app: mock-backend, variant: packed }
+    spec:
+      schedulerName: bin-packer        # <-- placed by the MostAllocated scheduler
+      containers:
+        - name: mock-backend
+          image: mock-backend:dev
+          imagePullPolicy: IfNotPresent
+          ports: [{ containerPort: 8000 }]
+          resources:
+            requests: { cpu: 200m, memory: 128Mi }
+            limits:   { cpu: 1000m, memory: 256Mi }

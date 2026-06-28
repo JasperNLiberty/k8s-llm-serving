@@ -1,0 +1,31 @@
+# In-cluster load generator. Runs INSIDE the cluster and hits the Service by its
+# DNS name, so kube-proxy load-balances across all backing pods -- unlike
+# `kubectl port-forward svc/...`, which funnels every request to a single pod and
+# makes autoscaling look broken. The loadgen.py source is mounted from a ConfigMap
+# (created by `make load-incluster`).
+apiVersion: batch/v1
+kind: Job
+metadata:
+  name: loadgen
+  namespace: serving
+spec:
+  backoffLimit: 0
+  template:
+    spec:
+      restartPolicy: Never
+      containers:
+        - name: loadgen
+          image: python:3.12-slim
+          command: ["python3", "/script/loadgen.py"]
+          args:
+            - "--target=http://mock-backend.serving.svc.cluster.local"
+            - "--concurrency=32"
+            - "--ms=150"
+            - "--duration=180"
+          volumeMounts:
+            - name: script
+              mountPath: /script
+      volumes:
+        - name: script
+          configMap:
+            name: loadgen-script

@@ -1,0 +1,19 @@
+# Tells the Prometheus Operator (kube-prometheus-stack) to scrape the backend.
+# The `release: monitoring` label is REQUIRED -- by default the stack's Prometheus
+# only adopts ServiceMonitors carrying its Helm release name. It scrapes the
+# Service's named port "http" at /metrics across all backing pod endpoints.
+apiVersion: monitoring.coreos.com/v1
+kind: ServiceMonitor
+metadata:
+  name: mock-backend
+  namespace: serving
+  labels:
+    release: monitoring
+spec:
+  selector:
+    matchLabels:
+      app: mock-backend
+  endpoints:
+    - port: http
+      path: /metrics
+      interval: 5s
